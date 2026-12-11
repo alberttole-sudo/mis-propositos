@@ -1,4 +1,4 @@
-const CACHE = "mis-propositos-v9";
+const CACHE = "mis-propositos-v14";
 const SHELL = ["./", "index.html", "manifest.json", "icon-192.png", "icon-512.png", "caveat-latin-500-normal.woff2", "caveat-latin-700-normal.woff2", "eb-garamond-latin-400-italic.woff2", "eb-garamond-latin-400-normal.woff2", "eb-garamond-latin-500-normal.woff2"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))); self.clients.claim(); });
