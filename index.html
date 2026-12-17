@@ -608,6 +608,15 @@ blockquote.fq{margin:6px 0 10px;padding:8px 12px;border-left:3px solid var(--red
 .fs.pendb::after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(100deg,rgba(255,255,255,.34) 0 18%,rgba(255,255,255,.1) 18% 40%,rgba(255,255,255,.22) 40% 46%,transparent 46%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.35);pointer-events:none}
 .fs.pendb .nn{height:17px;width:17px;border-radius:50%;border:1.5px dashed rgba(255,255,255,.55)}
 </style>
+<style>
+.li.prz .gi{color:var(--red)}
+.li.locked .tx span{color:var(--muted)}
+.li.locked .gi{color:var(--muted)}
+.qd.lk{display:grid;place-items:center;color:var(--muted)}
+.qd.lk svg{width:20px;height:20px}
+details.pdone{margin-top:14px}
+details.pdone summary{font-family:var(--f-hand);font-size:21px;color:var(--muted);cursor:pointer}
+</style>
 <script>
 (function(){
 "use strict";
@@ -872,7 +881,7 @@ function bigStamp(o){
   document.getElementById("bigS").addEventListener("click", e => { if (e.target.id === "bigS" || e.target.id === "bigOk") close(); if (e.target.id === "bigPh") { close(); o.photo(); } });
 }
 function stampDone(g){
-  bigStamp({top:"CUMPLIDO", mid:dShort(g.doneAt||today()), low:"", c:"var(--green)", title:g.title, sub: g.track.reward && g.reward ? "Te has ganado: "+g.reward : "Un propósito menos. ¡Enhorabuena!", photo: () => pickPhoto(id => { g.photo = id; save(); render(); toast("Foto guardada en el álbum del año"); })});
+  bigStamp({top:"CUMPLIDO", mid:dShort(g.doneAt||today()), low:"", c:"var(--green)", title:g.title, sub: (() => { const L = (g.track.reward && g.reward ? [g.reward] : []).concat(typeof goalPrizes === "function" ? goalPrizes(g).filter(p => p.k.startsWith("w:")).map(p => p.text) : []); return L.length ? "Te has ganado: "+L.join(" + ") : "Un propósito menos. ¡Enhorabuena!"; })(), photo: () => pickPhoto(id => { g.photo = id; save(); render(); toast("Foto guardada en el álbum del año"); })});
 }
 function setStatus(g, st, note){
   const prev = {status:g.status, doneAt:g.doneAt, statusNote:g.statusNote};
@@ -1044,7 +1053,10 @@ function renderGoal(){
     if (ok.length) h += '<div class="pstrip">'+ok.map((p,i) => '<button type="button" class="pth" data-pp="'+p.id+'" style="--r:'+((i%3)-1)*2+'deg"><img src="'+PH[p.id]+'" alt="Foto del '+dLong(p.date)+'"><span>'+dShort(p.date)+'</span></button>').join("")+'</div>';
     h += '<div class="row" style="margin-top:10px"><button class="btn sm" type="button" id="ppAdd">+ Foto de hoy</button></div><p class="small it" style="margin:6px 0 0">Consejo: mismo sitio, misma luz y misma ropa cada vez, para que se note el cambio de verdad.</p>';
   }
-  if (g.track.reward && g.reward) h += '<h3 class="sec">Recompensa</h3><div class="reward">'+GIFT+'<span class="hand" style="font-size:24px;line-height:1.1">'+esc(g.reward)+'</span></div>';
+  { const extra = typeof goalPrizes === "function" ? goalPrizes(g).filter(p => p.k.startsWith("w:")) : [];
+    if ((g.track.reward && g.reward) || extra.length) h += '<h3 class="sec">Recompensa</h3>'+(g.track.reward && g.reward ? '<div class="reward">'+GIFT+'<span class="hand" style="font-size:24px;line-height:1.1">'+esc(g.reward)+'</span></div>' : '')
+      + extra.map(p => '<div class="reward">'+(p.exp?HEART:GIFT)+'<span class="hand" style="font-size:22px;line-height:1.1">'+esc(p.text)+'</span></div>').join("");
+    h += '<div class="row" style="margin:6px 0 0"><button type="button" class="link" id="gPz" style="font-size:18px">+ Añadir un premio a este propósito</button></div>'; }
   const notes = g.notes.slice().sort((a,b) => a.date<b.date?1:-1);
   h += '<h3 class="sec">Anotaciones en el margen</h3><div class="addl"><input class="in" id="noteIn" maxlength="300" placeholder="Hoy he…"><button class="btn sm" type="button" id="addNote">Anotar</button></div>'
     +(notes.length ? '<ul class="log">'+notes.map(n => '<li><span class="d">'+dShort(n.date)+'</span><span class="t">'+esc(n.text)+'</span><button class="x" type="button" data-dno="'+n.id+'" aria-label="Borrar">×</button></li>').join("")+'</ul>' : '');
@@ -1057,6 +1069,7 @@ function renderGoal(){
   on("back", () => go(from));
   on("stBtn", () => statusSheet(g)); on("starBtn", () => { g.star = !g.star; if (g.star && !g.track._dd) { g.doodle = true; } save(); render(); });
   on("editG", () => editGoal(g));
+  on("gPz", () => prizeSheet(null, g.id));
   $view.querySelectorAll("[data-mk]").forEach(b => b.addEventListener("click", () => monthSheet(g, b.dataset.mk)));
   $view.querySelectorAll("[data-buy]").forEach(b => b.addEventListener("click", () => { const r = g.mrewards.find(x => x.n === +b.dataset.buy); r.bought = !r.bought; save(); render(); if (r.bought) toast("¡A estrenarlo!"); }));
   on("ppAdd", () => pickPhoto(id => { (g.pphotos = g.pphotos || []).push({id, date:today()}); save(); render(); buzz(20); toast(g.pphotos.length === 1 ? "Foto de partida guardada" : "Foto de progreso guardada"); checkMedals(); }));
@@ -1474,7 +1487,7 @@ const CT = {
   peli:{one:"peli", nuevo:"Nueva peli", pl:"Pelis", done:"Vista", doing:"", pend:"Por ver", whenDone:"Vista el", shelf:"Vistas en", empty:"Cada peli que veas entra en el videoclub con su carátula.", addDone:"+ Peli vista", addPend:"+ Por ver"},
   serie:{one:"serie", nuevo:"Nueva serie", pl:"Series", done:"Terminada", doing:"Viendo", pend:"Por ver", whenDone:"Terminada el", shelf:"Terminadas en", empty:"Cuando acabes una serie, su caja aparecerá aquí.", addDone:"+ Serie terminada", addPend:"+ Por ver"}
 };
-const COL_TABS = [["libro","Libros"],["peli","Pelis"],["serie","Series"],["compras","Compras"],["cal","Calendario"]];
+const COL_TABS = [["libro","Libros"],["peli","Pelis"],["serie","Series"],["compras","Premios"],["cal","Calendario"]];
 let serieYear = "all", colTab = "libro", colYear = String(new Date().getFullYear()), colMonth = today().slice(0,7), colNew = null;
 const BOOK_C = [["#6E2A2A","#E3C27A"],["#1F3B5C","#E3C98A"],["#2E5140","#E0C584"],["#7A4E22","#F0DDAE"],["#4B2E52","#E3C98A"],["#24221F","#D9B866"],["#D8C9A8","#4A3220"],["#8E3326","#F0D9A0"],["#2D5C66","#E8D39A"],["#B48A38","#24190C"],["#4E5C32","#EAD7A0"],["#3A4256","#E2C98A"],["#5C3A28","#E6C88C"],["#A2522F","#F6E2B8"]];
 const items = () => state.col.items;
@@ -1868,47 +1881,94 @@ function retoSheet(y){
   on("rDel", () => { delete state.col.goals[y]; syncCol(); save(); closeSheet(); render(); toast("Reto quitado"); });
 }
 
-/* --- compras: lista de deseos y premios ganados --- */
-function earned(){
+/* --- premios y lista de deseos --- */
+const HEART = '<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 33C9 25 5 19.5 5 14a7.5 7.5 0 0 1 15-1 7.5 7.5 0 0 1 15 1c0 5.5-4 11-15 19z"/></svg>';
+const LOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+const isPrize = w => w.kind === "premio" || !!w.goal;
+function allPrizes(){
   const out = [];
   state.goals.forEach(g => {
-    if (g.status === "cumplido" && g.track && g.track.reward && g.reward) out.push({k:"g:"+g.id, text:g.reward, from:g.title, when:g.doneAt, bought:!!g.rewardBought});
-    (g.mrewards||[]).forEach((m,i) => { if (m.gotAt) out.push({k:"m:"+g.id+":"+i, text:m.text, from:g.title+" · "+m.n+" mes"+(m.n===1?"":"es"), when:m.gotAt, bought:!!m.bought}); });
+    if (g.status === "descartado") return;
+    if (g.track && g.track.reward && g.reward) out.push({k:"g:"+g.id, text:g.reward, g, exp:false, st: g.status === "cumplido" ? "won" : "pend", cond:"cuando cumplas «"+g.title+"»", when:g.doneAt, bought:!!g.rewardBought});
+    const cur = typeof monthStreak === "function" && g.track && g.track.months ? monthStreak(g).cur : 0;
+    (g.mrewards||[]).forEach((m,i) => out.push({k:"m:"+g.id+":"+i, text:m.text, g, exp:false, st: m.gotAt ? "won" : "pend", cond:m.n+" mes"+(m.n===1?"":"es")+" seguidos de «"+g.title+"»"+(m.gotAt?"":" · llevas "+cur), when:m.gotAt, bought:!!m.bought}));
   });
-  return out.sort((a,b) => (a.bought - b.bought) || ((a.when||"") < (b.when||"") ? 1 : -1));
+  state.col.wish.filter(isPrize).forEach(w => { const g = w.goal && state.goals.find(z => z.id === w.goal);
+    out.push({k:"w:"+w.id, w, text:w.text, g, exp:!!w.exp, price:w.price, st: w.bought ? "won" : !g ? "free" : g.status === "cumplido" ? "won" : "pend", cond: g ? "cuando cumplas «"+g.title+"»" : "cuando quieras", when: g && g.doneAt, bought:!!w.bought}); });
+  return out;
+}
+const goalPrizes = g => allPrizes().filter(p => p.g && p.g.id === g.id && !p.k.startsWith("m:"));
+function prizeRow(p){
+  const ico = p.exp ? HEART : GIFT, lock = p.st === "pend";
+  const sub = [p.st === "won" && !p.bought ? '<span class="won">¡Ganado'+(p.g?' con «'+esc(p.g.title)+'»':'')+'!</span>' : esc(p.cond), p.price ? "~"+nf(num(p.price))+" €" : "", p.bought ? (p.exp ? "disfrutado" : "ya es tuyo") : ""].filter(Boolean);
+  return '<div class="li prz'+(p.bought?' done':'')+(p.st==="won"&&!p.bought?' prize':'')+(lock?' locked':'')+'">'
+    +(lock ? '<span class="qd lk" aria-hidden="true">'+LOCK+'</span>' : '<button type="button" class="qd" data-pk="'+p.k+'" aria-label="Tachar">'+box(p.bought)+'</button>')
+    +'<button type="button" class="tx" data-pe="'+p.k+'" style="background:none;border:0;padding:2px 0 0;text-align:left"><span>'+ico.replace('<svg ','<svg class="gi" ')+esc(p.text)+'</span><small>'+sub.join(" · ")+'</small></button></div>';
 }
 function wishSection(){
-  const W = state.col.wish.slice().sort((a,b) => (!!a.bought - !!b.bought) || ((a.added||"") < (b.added||"") ? 1 : -1));
-  const pendSum = W.filter(w => !w.bought).reduce((s,w) => s + num(w.price), 0), E = earned();
-  let h = '<h2 class="cat">Cosas que quiero'+under("var(--green)",2)+'</h2>'
-    +(pendSum ? '<p class="small it" style="margin:2px 0 8px">Pendiente: unos '+nf(pendSum)+' €</p>' : '<p class="small it" style="margin:2px 0 8px">Tachar algo de aquí también cuenta. Puedes guardarte cosas como premio de un propósito.</p>')
-    + W.map(w => { const g = w.goal && state.goals.find(z => z.id === w.goal), won = g && g.status === "cumplido";
-      const sub = [w.price ? "~"+nf(num(w.price))+" €" : "", g ? (won ? '<span class="won">¡Ganado con «'+esc(g.title)+'»!</span>' : 'Premio de «'+esc(g.title)+'»') : "", w.bought ? "Comprado el "+dLong(w.bought) : ""].filter(Boolean);
-      return '<div class="li'+(w.bought?' done':'')+(won && !w.bought?' prize':'')+'"><button type="button" class="qd" data-wt="'+w.id+'" aria-label="Tachar">'+box(!!w.bought)+'</button><button type="button" class="tx" data-we="'+w.id+'" style="background:none;border:0;padding:2px 0 0;text-align:left"><span>'+esc(w.text)+'</span>'+(sub.length?'<small>'+sub.join(" · ")+'</small>':'')+'</button></div>'; }).join("")
+  const P = allPrizes(), won = P.filter(p => p.st === "won" && !p.bought), free = P.filter(p => p.st === "free" && !p.bought), pend = P.filter(p => p.st === "pend"), done = P.filter(p => p.bought);
+  const W = state.col.wish.filter(w => !isPrize(w)).sort((a,b) => (!!a.bought - !!b.bought) || ((a.added||"") < (b.added||"") ? 1 : -1));
+  const pendSum = W.filter(w => !w.bought).reduce((s,w) => s + num(w.price), 0);
+  let h = '<h2 class="cat">Mis premios'+under("var(--red)",0)+'</h2>'
+    +'<p class="small it" style="margin:2px 0 8px">Lo que te regalas por cumplir tus propósitos, o por cuidarte porque sí.</p>';
+  if (won.length) h += '<h3 class="ph">Ganados <small>'+won.length+'</small></h3>'+won.map(prizeRow).join("");
+  if (pend.length) h += '<h3 class="ph">Por ganar <small>'+pend.length+'</small></h3>'+pend.map(prizeRow).join("");
+  if (free.length) h += '<h3 class="ph">Para mí, cuando quiera <small>'+free.length+'</small></h3>'+free.map(prizeRow).join("");
+  if (!P.length) h += '<p class="small it">Aún no tienes premios. Crea uno y, si quieres, átalo a un propósito.</p>';
+  h += '<button type="button" class="btn sm" id="pzAdd" style="margin-top:10px">+ Premio</button>';
+  if (done.length) h += '<details class="pdone"><summary>Disfrutados · '+done.length+'</summary>'+done.map(prizeRow).join("")+'</details>';
+  h += '<h2 class="cat" style="margin-top:34px">Cosas que quiero'+under("var(--green)",2)+'</h2>'
+    +(pendSum ? '<p class="small it" style="margin:2px 0 8px">Pendiente: unos '+nf(pendSum)+' €</p>' : '<p class="small it" style="margin:2px 0 8px">Tu lista de compras. Tachar algo de aquí también cuenta.</p>')
+    + W.map(w => { const sub = [w.price ? "~"+nf(num(w.price))+" €" : "", w.bought ? "Comprado el "+dLong(w.bought) : ""].filter(Boolean);
+      return '<div class="li'+(w.bought?' done':'')+'"><button type="button" class="qd" data-wt="'+w.id+'" aria-label="Tachar">'+box(!!w.bought)+'</button><button type="button" class="tx" data-we="'+w.id+'" style="background:none;border:0;padding:2px 0 0;text-align:left"><span>'+esc(w.text)+'</span>'+(sub.length?'<small>'+sub.join(" · ")+'</small>':'')+'</button></div>'; }).join("")
     +'<div class="addl"><input class="in" id="wIn" maxlength="80" placeholder="Zapatillas, un libro, unos cascos…"><button class="btn sm" type="button" id="wAdd">Añadir</button></div>';
-  if (E.length) h += '<h2 class="cat" style="margin-top:30px">Premios ganados'+under("var(--red)",0)+'</h2><p class="small it" style="margin:2px 0 8px">Te los has ganado cumpliendo tus propósitos.</p>'
-    + E.map(e => '<div class="li'+(e.bought?' done':'')+'"><button type="button" class="qd" data-ek="'+e.k+'" aria-label="Tachar">'+box(e.bought)+'</button><div class="tx"><span>'+GIFT.replace('<svg ','<svg class="gi" ')+esc(e.text)+'</span><small>'+esc(e.from)+(e.bought?' · ya es tuyo':'')+'</small></div></div>').join("");
   return h;
+}
+function togglePrize(k){
+  const p = k.split(":"), g = p[0] !== "w" && state.goals.find(z => z.id === p[1]);
+  let on;
+  if (p[0] === "g") on = g.rewardBought = !g.rewardBought;
+  else if (p[0] === "m") { const m = g.mrewards[+p[2]]; on = m.bought = !m.bought; }
+  else { const w = state.col.wish.find(z => z.id === p[1]); w.bought = w.bought ? "" : today(); on = !!w.bought; }
+  save(); render(); if (on) { buzz([20,40,60]); toast("¡Disfrútalo!"); }
 }
 function bindWish(){
   const add = () => { const i = document.getElementById("wIn"), v = i.value.trim(); if (!v) { i.focus(); return; } state.col.wish.push({id:uid(), text:v, price:"", goal:"", added:today(), bought:""}); save(); render(); const ni = document.getElementById("wIn"); if (ni) ni.focus(); };
   on("wAdd", add); const wi = document.getElementById("wIn"); if (wi) wi.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); add(); } });
+  on("pzAdd", () => prizeSheet(null));
   $view.querySelectorAll("[data-wt]").forEach(b => b.addEventListener("click", () => { const w = state.col.wish.find(z => z.id === b.dataset.wt); w.bought = w.bought ? "" : today(); save(); render(); if (w.bought) { buzz(25); toast("¡Tachado! "+w.text); } }));
   $view.querySelectorAll("[data-we]").forEach(b => b.addEventListener("click", () => wishSheet(state.col.wish.find(z => z.id === b.dataset.we))));
-  $view.querySelectorAll("[data-ek]").forEach(b => b.addEventListener("click", () => { const p = b.dataset.ek.split(":"), g = state.goals.find(z => z.id === p[1]); if (!g) return;
-    if (p[0] === "g") g.rewardBought = !g.rewardBought; else { const m = g.mrewards[+p[2]]; m.bought = !m.bought; } save(); render(); buzz(20); }));
+  $view.querySelectorAll("[data-pk]").forEach(b => b.addEventListener("click", () => togglePrize(b.dataset.pk)));
+  $view.querySelectorAll("[data-pe]").forEach(b => b.addEventListener("click", () => { const k = b.dataset.pe, p = k.split(":");
+    if (p[0] === "w") prizeSheet(state.col.wish.find(z => z.id === p[1]));
+    else { const g = state.goals.find(z => z.id === p[1]); if (g) { openGoal(g.id); toast("Este premio se cambia en «Editar» del propósito"); } } }));
+}
+function prizeSheet(w, preGoal){
+  const isNew = !w, d = w ? Object.assign({}, w) : {text:"", exp:false, goal:preGoal||"", price:""};
+  const gs = state.goals.filter(g => g.status !== "descartado" && (g.year === state.cur || g.id === d.goal || g.status !== "cumplido"));
+  sheet(isNew ? "Nuevo premio" : "Editar premio", '<div class="field"><label for="zT">Premio</label><input class="in" id="zT" maxlength="80" value="'+esc(d.text)+'" placeholder="Unas zapatillas, un masaje, una cena…"></div>'
+    +'<div class="field"><span class="lb">¿Qué es?</span><div class="chips"><button type="button" class="chip" data-zx="0" aria-pressed="'+(!d.exp)+'">Algo que comprar</button><button type="button" class="chip" data-zx="1" aria-pressed="'+(!!d.exp)+'">Algo que hacer por mí</button></div></div>'
+    +'<div class="field"><span class="lb">¿Cuándo te lo ganas?</span><div class="chips" style="margin-top:6px"><button type="button" class="chip" data-zg="" aria-pressed="'+(!d.goal)+'">Cuando quiera</button>'
+    + gs.map(g => '<button type="button" class="chip" data-zg="'+g.id+'" aria-pressed="'+(d.goal===g.id)+'">Al cumplir «'+esc(g.title)+'»</button>').join("")+'</div></div>'
+    +'<div class="field"><label for="zP">Precio aproximado (€, opcional)</label><input class="in" id="zP" inputmode="decimal" maxlength="10" value="'+esc(d.price||"")+'" placeholder="60"></div>', () => {
+    const t = document.getElementById("zT").value.trim(); if (!t) { toast("¿Cuál es el premio?"); return false; }
+    const o = {text:t, exp:!!d.exp, goal:d.goal||"", price:document.getElementById("zP").value.trim(), kind:"premio"};
+    if (isNew) state.col.wish.push(Object.assign({id:uid(), added:today(), bought:""}, o)); else Object.assign(w, o);
+    save(); render(); buzz(15); const g = o.goal && state.goals.find(z => z.id === o.goal);
+    toast(isNew ? (g ? (g.status === "cumplido" ? "¡Ya lo tienes ganado!" : "Te lo ganarás al cumplir «"+g.title+"»") : "Premio para cuando quieras") : "Guardado");
+  }, isNew ? '' : '<button class="btn" type="button" id="zDel" style="border-color:var(--red);color:var(--red)">Borrar</button>');
+  document.querySelectorAll("[data-zx]").forEach(b => b.addEventListener("click", () => { d.exp = b.dataset.zx === "1"; document.querySelectorAll("[data-zx]").forEach(z => z.setAttribute("aria-pressed", String(z === b))); }));
+  document.querySelectorAll("[data-zg]").forEach(b => b.addEventListener("click", () => { d.goal = b.dataset.zg; document.querySelectorAll("[data-zg]").forEach(z => z.setAttribute("aria-pressed", String(z === b))); }));
+  on("zDel", () => { const L = state.col.wish, i = L.indexOf(w); L.splice(i,1); save(); closeSheet(); render(); toast("Premio borrado", () => { L.splice(i,0,w); save(); render(); }); });
 }
 function wishSheet(w){
-  const gs = state.goals.filter(g => g.year === state.cur && g.status !== "descartado");
   sheet("Editar", '<div class="field"><label for="wT">Qué es</label><input class="in" id="wT" maxlength="80" value="'+esc(w.text)+'"></div>'
     +'<div class="field"><label for="wP">Precio aproximado (€)</label><input class="in" id="wP" inputmode="decimal" maxlength="10" value="'+esc(w.price)+'" placeholder="60"></div>'
-    +'<div class="field"><span class="lb">¿Es el premio de un propósito?</span><span class="hint">Cuando lo cumplas, verás que ya te lo has ganado.</span><div class="chips" style="margin-top:6px"><button type="button" class="chip" data-wg="" aria-pressed="'+(!w.goal)+'">No</button>'
-    + gs.map(g => '<button type="button" class="chip" data-wg="'+g.id+'" aria-pressed="'+(w.goal===g.id)+'">'+esc(g.title)+'</button>').join("")+'</div></div>', () => {
+    +'<button type="button" class="link" id="wPz" style="font-size:18px">Convertir en premio de un propósito →</button>', () => {
     const t = document.getElementById("wT").value.trim(); if (!t) return false;
-    const sel = document.querySelector('[data-wg][aria-pressed="true"]');
-    Object.assign(w, {text:t, price:document.getElementById("wP").value.trim(), goal: sel ? sel.dataset.wg : ""}); save(); render(); toast("Guardado");
+    Object.assign(w, {text:t, price:document.getElementById("wP").value.trim()}); save(); render(); toast("Guardado");
   }, '<button class="btn" type="button" id="wDel" style="border-color:var(--red);color:var(--red)">Borrar</button>');
-  document.querySelectorAll("[data-wg]").forEach(b => b.addEventListener("click", () => document.querySelectorAll("[data-wg]").forEach(z => z.setAttribute("aria-pressed", String(z === b)))));
+  on("wPz", () => { w.text = document.getElementById("wT").value.trim() || w.text; w.price = document.getElementById("wP").value.trim(); w.kind = "premio"; save(); prizeSheet(w); });
   on("wDel", () => { const L = state.col.wish, i = L.indexOf(w); L.splice(i,1); save(); closeSheet(); render(); toast("Borrado", () => { L.splice(i,0,w); save(); render(); }); });
 }
 
