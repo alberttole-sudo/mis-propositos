@@ -584,6 +584,30 @@ blockquote.fq{margin:6px 0 10px;padding:8px 12px;border-left:3px solid var(--red
 .cfront i{font-style:italic;font-family:var(--f-text);font-size:12px;opacity:.85}
 .cfront.sb{box-shadow:inset 0 0 0 3px rgba(0,0,0,.3),5px 5px 0 rgba(0,0,0,.35)}
 </style>
+<style>
+/* series por temporadas */
+.stag{font-style:normal;font-size:12px;font-weight:600;padding:1px 7px;border-radius:9px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.stag.on{border-color:var(--green);color:var(--green)}
+.snext{font-style:normal;font-weight:600;color:var(--red)}
+.pq .sbtn{white-space:nowrap;padding-left:10px;padding-right:10px}
+.frow.cont{background:linear-gradient(#2A2418,#352D1E);min-height:176px}
+.ct-serie .frow.cont{background:linear-gradient(#2A2418,#352D1E)}
+.vlab.cont{background:#F2D77A;color:#3A2E08;font-family:var(--f-hand);font-size:15px;font-weight:700;letter-spacing:0;transform:translate(-50%,-50%) rotate(-1.5deg)}
+.vlab.cont b{font-weight:700}
+.fs.cont{opacity:.93}
+.fs.cont::before{content:"";position:absolute;inset:0;border-radius:inherit;border:1.5px dashed rgba(242,215,122,.75);pointer-events:none}
+.fs .cnt{position:absolute;top:-11px;right:-6px;background:#F2D77A;color:#3A2E08;font-family:var(--f-hand);font-weight:700;font-size:12px;line-height:1;padding:3px 4px;border-radius:2px;transform:rotate(10deg);box-shadow:0 1px 2px rgba(0,0,0,.4);z-index:2}
+.slog{margin-top:2px;font-size:12.5px!important}
+</style>
+<style>
+.ychips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 0}
+.ychips .chip{font-size:17px;padding:4px 12px}
+.frow.low{background:linear-gradient(#2A2418,#352D1E)}
+.ct-serie .frow.low{background:linear-gradient(#2A2418,#352D1E)}
+.fs.pendb{filter:saturate(.75) brightness(.92)}
+.fs.pendb::after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(100deg,rgba(255,255,255,.34) 0 18%,rgba(255,255,255,.1) 18% 40%,rgba(255,255,255,.22) 40% 46%,transparent 46%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.35);pointer-events:none}
+.fs.pendb .nn{height:17px;width:17px;border-radius:50%;border:1.5px dashed rgba(255,255,255,.55)}
+</style>
 <script>
 (function(){
 "use strict";
@@ -645,6 +669,7 @@ function fix(){
   if (!Array.isArray(state.col.items)) state.col.items = [];
   if (!Array.isArray(state.col.wish)) state.col.wish = [];
   if (!state.col.goals || typeof state.col.goals !== "object") state.col.goals = {};
+  if (typeof migrateCol === "function") migrateCol();
   Object.keys(state.years).forEach(y => { const Y = state.years[y]; Y.reviews = Y.reviews || {}; Y.retos = Y.retos || []; Y.antis = Y.antis || []; if (!Array.isArray(Y.rgroups)) Y.rgroups = []; if (!Y.every && Y.every !== 0) Y.every = 3; if (!Y.end) Y.end = y+"-12-20"; });
   state.goals.forEach(g => {
     g.how = g.how || []; g.notes = g.notes || []; g.steps = g.steps || []; g.track = g.track || {}; g.quarters = g.quarters || {};
@@ -1450,7 +1475,7 @@ const CT = {
   serie:{one:"serie", nuevo:"Nueva serie", pl:"Series", done:"Terminada", doing:"Viendo", pend:"Por ver", whenDone:"Terminada el", shelf:"Terminadas en", empty:"Cuando acabes una serie, su caja aparecerá aquí.", addDone:"+ Serie terminada", addPend:"+ Por ver"}
 };
 const COL_TABS = [["libro","Libros"],["peli","Pelis"],["serie","Series"],["compras","Compras"],["cal","Calendario"]];
-let colTab = "libro", colYear = String(new Date().getFullYear()), colMonth = today().slice(0,7), colNew = null;
+let serieYear = "all", colTab = "libro", colYear = String(new Date().getFullYear()), colMonth = today().slice(0,7), colNew = null;
 const BOOK_C = [["#6E2A2A","#E3C27A"],["#1F3B5C","#E3C98A"],["#2E5140","#E0C584"],["#7A4E22","#F0DDAE"],["#4B2E52","#E3C98A"],["#24221F","#D9B866"],["#D8C9A8","#4A3220"],["#8E3326","#F0D9A0"],["#2D5C66","#E8D39A"],["#B48A38","#24190C"],["#4E5C32","#EAD7A0"],["#3A4256","#E2C98A"],["#5C3A28","#E6C88C"],["#A2522F","#F6E2B8"]];
 const items = () => state.col.items;
 const itemOf = id => state.col.items.find(x => x.id === id);
@@ -1534,7 +1559,7 @@ function dvd(x, big){
 }
 const lum = c => { const n = parseInt(c.slice(1),16), r = n>>16&255, g = n>>8&255, b = n&255; return (0.299*r + 0.587*g + 0.114*b)/255; };
 function fspineDims(x){
-  const L = filmLook(x), serie = x.type === "serie", n = Math.max(1, Math.round(num(x.seasons)) || 1);
+  const L = filmLook(x), serie = x.type === "serie", n = Math.max(1, sSeen(x) || 1);
   return {L, w: serie ? Math.min(54, 26 + n*4) : 25, h: serie ? 156 : 152 + (L.h % 3)*2, v:(L.h>>>9) % 3, n, serie};
 }
 function fspine(x, cls){
@@ -1542,8 +1567,8 @@ function fspine(x, cls){
   const fg = d.v === 0 ? (lum(p[1]) > .6 ? "#111" : "#fff") : d.v === 1 ? (lum(p[0]) > .6 ? "#111" : "#fff") : (lum(p[0]) > .6 ? "#111" : "#fff");
   const two = x.title.length > (d.serie ? 13 : 15);
   return '<button type="button" class="fs v'+d.v+(d.serie?' sb':'')+(two?' two':'')+(cls||'')+'" data-ci="'+x.id+'" style="--w:'+d.w+'px;--h:'+d.h+'px;--bg:'+bg+';--band:'+band+';--fg:'+fg+';--ac:'+p[1]+'" aria-label="'+esc(x.title)+'">'
-    +'<span class="lg">'+(d.serie ? 'SERIE' : 'DVD')+'</span><b>'+esc(x.title)+'</b>'+(d.serie ? '<i>'+(d.n>1?'T1–'+d.n:'T1')+'</i>' : '')
-    +(x.note && x.status === "fin" ? '<em>'+x.note+'</em>' : '<span class="nn"></span>')+'</button>';
+    +'<span class="lg">'+(d.serie ? 'SERIE' : 'DVD')+'</span><b>'+esc(x.title)+'</b>'+(d.serie ? '<i>'+(x._tl !== undefined ? x._tl : d.n>1?'T1–'+d.n:'T1')+'</i>' : '')
+    +(x.note && (x.status === "fin" || x.status === "espera") ? '<em>'+x.note+'</em>' : '<span class="nn"></span>')+(cls && cls.includes("cont") ? '<span class="cnt">T'+(sTot(x)+1)+'?</span>' : '')+'</button>';
 }
 const miniMark = x => {
   if (x.type === "libro") return '<i class="cm libro" style="--b:'+spineDims(x).c[0]+'"></i>';
@@ -1558,7 +1583,7 @@ function renderCol(){
   const y = colYear, cnt = t => doneIn(t, y).length;
   let h = '<h1 class="title">Mi colección</h1><div class="sub">'+y+': '+cnt("libro")+' libro'+(cnt("libro")===1?'':'s')+' · '+cnt("peli")+' peli'+(cnt("peli")===1?'':'s')+' · '+cnt("serie")+' serie'+(cnt("serie")===1?'':'s')+'</div>'
     +'<div class="ctabs" role="tablist">'+COL_TABS.map(([k,l]) => '<button type="button" role="tab" class="ctab ct-'+k+'" data-ct="'+k+'" aria-selected="'+(colTab===k)+'">'+l+'</button>').join("")+'</div><div class="cpage ct-'+colTab+'">';
-  if (CT[colTab]) h += colSection(colTab); else if (colTab === "compras") h += wishSection(); else h += calSection();
+  if (colTab === "serie") h += serieSection(); else if (CT[colTab]) h += colSection(colTab); else if (colTab === "compras") h += wishSection(); else h += calSection();
   $view.innerHTML = h + '</div>';
   fitTitles($view);
   colNew = null;
@@ -1622,8 +1647,12 @@ function bindCol(){
   const yrs = () => { const ys = new Set(items().filter(x => x.done).map(x => x.done.slice(0,4)).concat([String(new Date().getFullYear()), colYear])); return [...ys].sort(); };
   on("cyP", () => { const a = yrs(), i = a.indexOf(colYear); if (i > 0) { colYear = a[i-1]; render(); } });
   on("cyN", () => { const a = yrs(), i = a.indexOf(colYear); if (i < a.length-1) { colYear = a[i+1]; render(); } });
-  on("cAddDone", () => editItem(null, colTab, "fin"));
-  on("cAddPend", () => editItem(null, colTab, "pend"));
+  on("cAddDone", () => colTab === "serie" ? editSerie(null, {ended:true}) : editItem(null, colTab, "fin"));
+  on("cAddPend", () => colTab === "serie" ? editSerie(null) : editItem(null, colTab, "pend"));
+  on("cAddPend2", () => editSerie(null));
+  $view.querySelectorAll("[data-sy]").forEach(b => b.addEventListener("click", () => { serieYear = b.dataset.sy; render(); }));
+  $view.querySelectorAll("[data-s1]").forEach(b => b.addEventListener("click", () => serieAdvance(itemOf(b.dataset.s1))));
+  $view.querySelectorAll("[data-snew]").forEach(b => b.addEventListener("click", () => serieNewSeason(itemOf(b.dataset.snew))));
   on("cReto", () => retoSheet(String(new Date().getFullYear())));
   $view.querySelectorAll("[data-cs]").forEach(b => b.addEventListener("click", () => { const x = itemOf(b.dataset.cs); x.status = "curso"; x.started = today(); save(); render(); buzz(15); toast((x.type==="libro"?"Empezado: ":"Viendo: ")+x.title, () => { x.status = "pend"; delete x.started; save(); render(); }); }));
   $view.querySelectorAll("[data-cf]").forEach(b => b.addEventListener("click", () => finishItem(itemOf(b.dataset.cf))));
@@ -1639,22 +1668,26 @@ function caseFront(x){
 function viewItem(x){
   if (!x) return;
   const T = CT[x.type], art = x.type === "libro" ? bookCover(x) : caseFront(x);
-  const st = x.status === "fin" ? T.whenDone+" "+dLong(x.done)+" de "+x.done.slice(0,4) : x.status === "curso" ? T.doing+(x.started?" desde el "+dLong(x.started):"") : T.pend;
+  if (x.type === "serie") x.status = serieStatus(x);
+  const st = x.type === "serie" && x.status === "espera" ? 'Al día · esperando la T'+(sTot(x)+1) : x.type === "serie" && x.status === "curso" ? 'Viendo · te queda la T'+(sSeen(x)+1) : x.status === "fin" ? T.whenDone+" "+dLong(x.done)+" de "+x.done.slice(0,4) : x.status === "curso" ? T.doing+(x.started?" desde el "+dLong(x.started):"") : T.pend;
   $sheet.innerHTML = '<div class="scrim" id="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="shT"><div class="grab"></div>'
     +'<div class="ficha"><div class="fart">'+art+'</div><div class="finfo"><h2 id="shT">'+esc(x.title)+'</h2>'+(x.author?'<p class="fau">'+esc(x.author)+'</p>':'')
     +(x.type==="libro" && num(x.pages) ? '<p class="small">'+nf(num(x.pages))+' páginas</p>' : '')
     +(x.type!=="libro" && x.genre ? '<p class="small">'+GENRES.find(g => g[0]===x.genre)[1]+'</p>' : '')
-    +(x.type==="serie" && num(x.seasons) ? '<p class="small">'+num(x.seasons)+' temporada'+(num(x.seasons)===1?'':'s')+'</p>' : '')
+    +(x.type==="serie" ? '<p class="small">'+(sTot(x) ? sSeen(x)+' de '+sTot(x)+' temporadas vistas' : 'Sin empezar')+(endTag(x)?' · '+endTag(x).toLowerCase():'')+'</p>'+((x.slog||[]).length ? '<p class="small it slog">'+x.slog.map(e => 'T'+e.n+': '+dLong(e.d)).join(' · ')+'</p>' : '') : '')
     +'<p class="small it">'+st+'</p>'+(x.status==="fin"?noteBadge(x.note):'')+'</div></div>'
     +(x.comment ? '<blockquote class="fq">'+esc(x.comment)+'</blockquote>' : '')
     +(x.rec ? '<p class="small it">Te lo recomendó '+esc(x.rec)+'</p>' : '')
-    +'<div class="actions"><button class="btn" type="button" id="vEd">Editar</button><span class="grow"></span><button class="btn" type="button" id="vX">Cerrar</button>'+(x.status!=="fin"?'<button class="btn pri" type="button" id="vF">✓ '+T.done+'</button>':'')+'</div></div></div>';
+    +'<div class="actions"><button class="btn" type="button" id="vEd">Editar</button><span class="grow"></span><button class="btn" type="button" id="vX">Cerrar</button>'+(x.type==="serie" ? (x.status==="curso"?'<button class="btn pri" type="button" id="vS1">✓ T'+(sSeen(x)+1)+'</button>':x.status==="espera"?'<button class="btn pri" type="button" id="vSN">Salió la T'+(sTot(x)+1)+'</button>':'') : x.status!=="fin"?'<button class="btn pri" type="button" id="vF">✓ '+T.done+'</button>':'')+'</div>'
+    +(x.type==="serie" && x.status==="espera" ? '<div style="text-align:right;margin-top:6px"><button type="button" class="link" id="vSE" style="font-size:17px">La serie ya ha terminado</button></div>' : '')+'</div></div>';
   document.getElementById("scrim").addEventListener("click", e => { if (e.target.id === "scrim") closeSheet(); });
   on("vX", closeSheet); on("vEd", () => editItem(x)); on("vF", () => finishItem(x));
+  on("vS1", () => { closeSheet(); serieAdvance(x); }); on("vSN", () => { closeSheet(); serieNewSeason(x); }); on("vSE", () => { closeSheet(); serieEnded(x); });
 }
 const noteChips = v => '<div class="notes" role="group" aria-label="Nota">'+Array.from({length:10},(_,i) => '<button type="button" data-nt="'+(i+1)+'" aria-pressed="'+(v===i+1)+'">'+(i+1)+'</button>').join("")+'</div>';
 function bindNotes(get, set){ document.querySelectorAll("[data-nt]").forEach(b => b.addEventListener("click", () => { const n = +b.dataset.nt; set(get() === n ? 0 : n); document.querySelectorAll("[data-nt]").forEach(z => z.setAttribute("aria-pressed", String(+z.dataset.nt === get()))); })); }
 function editItem(x, type, st0){
+  if ((x && x.type === "serie") || (!x && type === "serie")) { editSerie(x); return; }
   const isNew = !x, t = x ? x.type : type, T = CT[t];
   const d = x ? Object.assign({}, x) : {type:t, title:"", author:"", seasons:"", status:st0||"pend", rec:"", note:0, comment:"", done:""};
   const sts = [["pend",T.pend]].concat(T.doing?[["curso",T.doing]]:[]).concat([["fin",T.done]]);
@@ -1687,19 +1720,131 @@ function editItem(x, type, st0){
   document.querySelectorAll("[data-gn]").forEach(b => b.addEventListener("click", () => { d.genre = d.genre === b.dataset.gn ? "" : b.dataset.gn; document.querySelectorAll("[data-gn]").forEach(z => z.setAttribute("aria-pressed", String(z.dataset.gn === d.genre))); }));
   on("iDel", () => { const L = items(), i = L.indexOf(x); L.splice(i,1); save(); syncCol(); closeSheet(); render(); toast("Borrado: "+x.title, () => { L.splice(i,0,x); save(); syncCol(); render(); }); });
 }
-function finishItem(x){
+function finishItem(x, ttl){
   const T = CT[x.type], d = {note:x.note||0};
-  sheet("¡"+T.done+"!", '<p class="it" style="margin:-6px 0 12px">'+esc(x.title)+'</p>'
+  sheet(ttl || "¡"+T.done+"!", '<p class="it" style="margin:-6px 0 12px">'+esc(x.title)+'</p>'
     +'<div class="field"><span class="lb">¿Qué nota le das?</span>'+noteChips(d.note)+'</div>'
     +'<div class="field"><label for="fC">'+(x.type==="libro"?"Una frase o lo que te dejó":"Lo que te pareció")+'</label><textarea class="in" id="fC" maxlength="400">'+esc(x.comment||"")+'</textarea></div>'
     +(x.type==="libro" ? '<div class="field"><label for="fP">Páginas</label><input class="in" id="fP" type="number" inputmode="numeric" min="1" value="'+esc(x.pages||"")+'" placeholder="420"></div>' : '')
     +'<div class="field"><label for="fD">'+T.whenDone.replace(" el","")+' el</label><input class="in" id="fD" type="date" value="'+today()+'"></div>', () => {
-    const prev = {status:x.status, done:x.done, note:x.note, comment:x.comment, pages:x.pages};
-    x.status = "fin"; x.done = document.getElementById("fD").value || today(); x.note = d.note; x.comment = document.getElementById("fC").value.trim(); if (x.type === "libro") x.pages = document.getElementById("fP").value.trim();
+    const prev = {status:x.status, done:x.done, note:x.note, comment:x.comment, pages:x.pages, slog:x.slog ? x.slog.map(e => Object.assign({}, e)) : x.slog};
+    x.status = "fin"; x.done = document.getElementById("fD").value || today();
+    if (x.type === "serie") { x.ended = x.ended === false ? x.ended : true; const s = sSeen(x) || 1; x.seasons = s; x.total = Math.max(sTot(x), s); x.slog = (x.slog||[]).filter(e => e.n !== s).concat([{n:s, d:x.done}]); x.status = serieStatus(x); } x.note = d.note; x.comment = document.getElementById("fC").value.trim(); if (x.type === "libro") x.pages = document.getElementById("fP").value.trim();
     colNew = x.id; colYear = x.done.slice(0,4); save(); syncCol(); render(); buzz([20,40,60]);
     toast((x.type==="libro"?"A la estantería: ":"Al videoclub: ")+x.title, () => { Object.assign(x, prev); save(); syncCol(); render(); });
   });
   bindNotes(() => d.note, v => { d.note = v; });
+}
+
+/* --- series por temporadas: vistas, emitidas y si la serie ha terminado --- */
+function migrateCol(){
+  if (!state.col) return;
+  state.col.items.forEach(x => {
+    if (x.type !== "serie" || x.sv) return;
+    let s = Math.max(0, Math.round(num(x.seasons)) || 0);
+    if (x.status === "fin") { s = s || 1; x.total = s; x.ended = true; x.slog = x.done ? [{n:s, d:x.done}] : []; }
+    else if (x.status === "curso") { x.total = s + 1; x.slog = []; }
+    else { x.total = 0; x.slog = []; }
+    x.seasons = s; x.sv = 1;
+  });
+}
+const sSeen = x => Math.max(0, Math.round(num(x.seasons)) || 0);
+const sTot = x => Math.max(sSeen(x), Math.round(num(x.total)) || 0);
+function serieStatus(x){ const s = sSeen(x), t = sTot(x); if (s <= 0) return x.status === "curso" ? "curso" : "pend"; if (s < t) return "curso"; return x.ended === false ? "espera" : "fin"; }
+const endTag = x => x.ended === true ? "Terminada" : x.ended === false ? "En emisión" : "";
+function serieSub(x){
+  const s = sSeen(x), t = sTot(x), st = serieStatus(x), out = [];
+  if (st === "pend") { const tg = endTag(x); if (tg || t) out.push('<span class="stag'+(x.ended===false?' on':'')+'">'+(tg || "Serie")+(t ? ' · '+t+' temp.' : '')+'</span>'); if (x.rec) out.push("te la recomendó "+esc(x.rec)); }
+  else if (st === "curso") { out.push(s ? s+' de '+t+' temporadas' : 'Empezada'); if (endTag(x)) out.push(endTag(x).toLowerCase()); out.push('<b class="snext">te '+(t-s>1?'quedan':'queda')+' '+(t-s>1?'de la T'+(s+1)+' a la T'+t:'la T'+(s+1))+'</b>'); }
+  else if (st === "espera") { out.push(s+' de '+t+' · al día'); out.push('<b class="snext">esperando la T'+(t+1)+'</b>'); }
+  return out.join(" · ");
+}
+function serieRow(x){
+  const st = serieStatus(x), s = sSeen(x), t = sTot(x);
+  const btn = st === "curso" ? '<button type="button" class="btn sm sbtn" data-s1="'+x.id+'">✓ T'+(s+1)+'</button>'
+    : st === "espera" ? '<button type="button" class="btn sm sbtn" data-snew="'+x.id+'">Salió la T'+(t+1)+'</button>'
+    : '<button type="button" class="btn sm" data-cs="'+x.id+'">Empezar</button>';
+  return '<div class="pq">'+miniMark(x)+'<button type="button" class="tx" data-ci="'+x.id+'"><b>'+esc(x.title)+'</b><small>'+serieSub(x)+'</small></button>'+btn+'</div>';
+}
+function serieAdvance(x){
+  const prev = JSON.parse(JSON.stringify(x)), restore = () => { Object.keys(x).forEach(k => delete x[k]); Object.assign(x, prev); save(); syncCol(); render(); };
+  const s = sSeen(x) + 1; x.seasons = s; x.total = Math.max(sTot(x), s); x.slog = (x.slog||[]).filter(e => e.n < s).concat([{n:s, d:today()}]); x.done = today(); if (!x.started) x.started = today();
+  x.status = serieStatus(x); colNew = x.id; save(); render(); buzz([20,40,60]);
+  if (x.status === "fin") { finishItem(x, "¡Serie completa!"); return; }
+  toast(x.status === "espera" ? "Al día con "+x.title+" · a esperar la T"+(s+1) : "T"+s+" vista · "+x.title, restore);
+}
+function serieNewSeason(x){
+  const prev = {total:x.total, status:x.status};
+  x.total = sTot(x) + 1; x.status = serieStatus(x); save(); render(); buzz(20);
+  toast("¡Nueva temporada! "+x.title+" pasa a «Viendo»", () => { Object.assign(x, prev); save(); render(); });
+}
+function serieEnded(x){ x.ended = true; x.status = serieStatus(x); save(); syncCol(); render(); if (x.status === "fin") finishItem(x, "¡Serie completa!"); }
+function editSerie(x, preset){
+  const isNew = !x, d = x ? Object.assign({}, x) : Object.assign({type:"serie", title:"", seasons:"", total:"", ended:undefined, rec:"", note:0, comment:"", genre:"", status:"pend"}, preset||{});
+  const lastD = (d.slog||[]).length ? d.slog[d.slog.length-1].d : (d.done || today());
+  const body = '<div class="field"><label for="iT">Título</label><input class="in" id="iT" maxlength="90" value="'+esc(d.title)+'" placeholder="Dark"></div>'
+    +'<div class="grid2"><div class="field"><label for="iS">Temporadas vistas</label><input class="in" id="iS" type="number" inputmode="numeric" min="0" max="60" value="'+(sSeen(d)||"")+'" placeholder="0"></div>'
+    +'<div class="field"><label for="iN">Han salido</label><input class="in" id="iN" type="number" inputmode="numeric" min="0" max="60" value="'+(sTot(d)||"")+'" placeholder="3"></div></div>'
+    +'<div class="field"><span class="lb">¿La serie ha terminado?</span><div class="chips"><button type="button" class="chip" data-en="1" aria-pressed="'+(d.ended===true)+'">Sí, terminada</button><button type="button" class="chip" data-en="0" aria-pressed="'+(d.ended===false)+'">No, sigue en emisión</button></div></div>'
+    +'<p class="hint" id="sPrev" style="margin:-4px 0 12px"></p>'
+    +'<div class="field"><span class="lb">Género</span><div class="chips" style="margin-top:6px">'+GENRES.map(([k,l]) => '<button type="button" class="chip" data-gn="'+k+'" aria-pressed="'+(d.genre===k)+'">'+l+'</button>').join("")+'</div></div>'
+    +'<div id="fSeen"><div class="field"><label for="iD">Última temporada vista el</label><input class="in" id="iD" type="date" value="'+lastD+'"></div>'
+    +'<div class="field"><span class="lb">Nota</span>'+noteChips(d.note)+'</div>'
+    +'<div class="field"><label for="iC">Comentario</label><textarea class="in" id="iC" maxlength="400" placeholder="Lo que te está pareciendo">'+esc(d.comment||"")+'</textarea></div></div>'
+    +'<div id="fPend" class="field"><label for="iR">Recomendada por</label><input class="in" id="iR" maxlength="50" value="'+esc(d.rec||"")+'" placeholder="Marta, un podcast, una crítica…"></div>';
+  sheet(isNew ? "Nueva serie" : "Editar serie", body, () => {
+    const title = document.getElementById("iT").value.trim(); if (!title) { toast("Ponle un título"); document.getElementById("iT").focus(); return false; }
+    const s = Math.max(0, Math.round(num(document.getElementById("iS").value)) || 0), t = Math.max(s, Math.round(num(document.getElementById("iN").value)) || 0), date = document.getElementById("iD").value || today();
+    let slog = (d.slog||[]).filter(e => e.n <= s);
+    if (s > 0) { slog = slog.filter(e => e.n !== s).concat([{n:s, d:date}]).sort((a,b) => a.n - b.n); }
+    const o = {title, seasons:s, total:t, ended:d.ended, genre:d.genre||"", rec:document.getElementById("iR").value.trim(), comment:document.getElementById("iC").value.trim(), note:d.note, slog, done: s > 0 ? date : "", sv:1};
+    let it = x; if (isNew) { it = Object.assign({id:uid(), type:"serie", added:today(), status:"pend"}, o); items().push(it); } else Object.assign(x, o);
+    if (s > 0 && !it.started) it.started = date;
+    const was = it.status; it.status = serieStatus(it); if (it.status !== was && (it.status === "fin" || it.status === "espera")) colNew = it.id;
+    save(); syncCol(); render(); buzz(15);
+    toast(isNew ? {pend:"Apuntada en «Por ver»", curso:"Apuntada en «Viendo»", espera:"A la balda de «Continuará»", fin:"¡A la colección!"}[it.status] : "Guardado");
+  }, isNew ? '' : '<button class="btn" type="button" id="iDel" style="border-color:var(--red);color:var(--red)">Borrar</button>');
+  const upd = () => {
+    const s = Math.max(0, Math.round(num(document.getElementById("iS").value)) || 0), t = Math.max(s, Math.round(num(document.getElementById("iN").value)) || 0), tmp = {seasons:s, total:t, ended:d.ended, status:d.status === "curso" ? "curso" : "pend"};
+    const st = serieStatus(tmp);
+    document.getElementById("sPrev").innerHTML = '→ Irá a <b>'+{pend:"Por ver", curso:"Viendo", espera:"la balda «Continuará»", fin:"la estantería (completa)"}[st]+'</b>';
+    document.getElementById("fSeen").hidden = s === 0; document.getElementById("fPend").hidden = s > 0;
+  };
+  ["iS","iN"].forEach(id => document.getElementById(id).addEventListener("input", upd)); upd();
+  document.querySelectorAll("[data-en]").forEach(b => b.addEventListener("click", () => { const v = b.dataset.en === "1"; d.ended = d.ended === v ? undefined : v; document.querySelectorAll("[data-en]").forEach(z => z.setAttribute("aria-pressed", String(d.ended === (z.dataset.en === "1")))); upd(); }));
+  bindNotes(() => d.note, v => { d.note = v; });
+  document.querySelectorAll("[data-gn]").forEach(b => b.addEventListener("click", () => { d.genre = d.genre === b.dataset.gn ? "" : b.dataset.gn; document.querySelectorAll("[data-gn]").forEach(z => z.setAttribute("aria-pressed", String(z.dataset.gn === d.genre))); }));
+  on("iDel", () => { const L = items(), i = L.indexOf(x); L.splice(i,1); save(); syncCol(); closeSheet(); render(); toast("Borrada: "+x.title, () => { L.splice(i,0,x); save(); syncCol(); render(); }); });
+}
+function serieSection(){
+  const T = CT.serie, cy = String(new Date().getFullYear()), S = items().filter(x => x.type === "serie");
+  const by = st => S.filter(x => serieStatus(x) === st), viendo = by("curso"), espera = by("espera").sort((a,b) => (a.done||"") < (b.done||"") ? 1 : -1), pend = by("pend").sort((a,b) => (a.added||"") < (b.added||"") ? 1 : -1);
+  const yrs = [...new Set(S.flatMap(x => (x.slog||[]).map(e => (e.d||"").slice(0,4))).filter(Boolean).concat([cy]))].sort().reverse();
+  if (serieYear !== "all" && !yrs.includes(serieYear)) serieYear = "all";
+  let h = '<div class="shead"><h2 class="cat">Mis series'+under("var(--red)",1)+'</h2></div>'
+    +'<div class="ychips" role="tablist"><button type="button" class="chip" data-sy="all" aria-pressed="'+(serieYear==="all")+'">Todas</button>'+yrs.map(y => '<button type="button" class="chip" data-sy="'+y+'" aria-pressed="'+(serieYear===y)+'">'+y+'</button>').join("")+'</div>'
+    +'<div class="vclub"><div class="vsign"><span>'+(serieYear==="all"?"Series":"Vistas en "+serieYear)+'</span></div>';
+  const shelf = (L, lab, cls, ghost) => { const rows = shelfRows(L, 288); return rows.map((r,ri) => '<div class="frow'+(cls||'')+'">'+r.map(x => fspine(x, (x.status==="curso"?' watching':x.status==="espera"?' cont':x.status==="pend"?' pendb':'')+(x.id===colNew?' new':''))).join("")
+      +(ri === rows.length-1 && ghost ? ghost : '')+'</div><div class="vplank">'+(ri === rows.length-1 ? lab : '')+'</div>').join(""); };
+  if (serieYear === "all") {
+    const fin = S.filter(x => x.status === "fin").sort((a,b) => (a.done||"") < (b.done||"") ? -1 : 1), A = fin.concat(viendo), B = espera.concat(pend.map(x => Object.assign({}, x, {seasons:Math.max(1, sTot(x)), _tl: sTot(x) > 1 ? 'T1–'+sTot(x) : sTot(x) ? 'T1' : ''})));
+    h += shelf(A, '<span class="vlab"><b>Vistas</b> · '+fin.length+' completa'+(fin.length===1?'':'s')+(viendo.length?' · '+viendo.length+' viendo':'')+'</span>', '', '<button type="button" class="fs ghost" id="cAddDone" aria-label="Añadir serie vista">+</button>');
+    h += shelf(B, '<span class="vlab cont"><b>Por ver</b> · '+(espera.length?espera.length+' en espera · ':'')+pend.length+' sin empezar</span>', ' low', '<button type="button" class="fs ghost" id="cAddPend2" aria-label="Añadir serie pendiente">+</button>');
+  } else {
+    const L = S.map(x => { const E = (x.slog||[]).filter(e => (e.d||"").startsWith(serieYear)).map(e => e.n).sort((a,b) => a-b); if (!E.length) return null;
+      return Object.assign({}, x, {seasons:E.length, _tl: E.length > 1 ? 'T'+E[0]+'–'+E[E.length-1] : 'T'+E[0], _last:E[E.length-1]}); }).filter(Boolean).sort((a,b) => a._last - b._last);
+    const nt = L.reduce((a,x) => a + x.seasons, 0);
+    h += shelf(L, '<span class="vlab"><b>'+serieYear+'</b> · '+L.length+' serie'+(L.length===1?'':'s')+' · '+nt+' temporada'+(nt===1?'':'s')+'</span>', '', '');
+    if (!L.length) h += '<p class="small it" style="color:#ddd;margin:0;padding:8px">Ninguna temporada vista en '+serieYear+'.</p>';
+  }
+  h += '</div>';
+  if (!S.some(x => x.status !== "pend")) h += '<p class="small it" style="margin:8px 0 0">'+T.empty+'</p>';
+  if (viendo.length) h += '<h3 class="ph">Viendo <small>'+viendo.length+'</small></h3>'+viendo.map(serieRow).join("");
+  if (espera.length) h += '<h3 class="ph">Esperando nueva temporada <small>'+espera.length+'</small></h3>'+espera.map(serieRow).join("");
+  h += '<h3 class="ph">Por empezar'+(pend.length?' <small>'+pend.length+'</small>':'')+'</h3>'
+    +(pend.length ? pend.map(serieRow).join("") : '<p class="small it" style="margin:0 0 6px">Apunta las que te recomiendan; verás si ya han terminado o siguen en emisión.</p>')
+    +'<button type="button" class="btn sm" id="cAddPend" style="margin-top:8px">+ Serie</button>';
+  return h;
 }
 
 /* --- reto anual de libros, enlazable a un propósito con contador --- */
@@ -1768,11 +1913,19 @@ function wishSheet(w){
 }
 
 /* --- calendario conjunto --- */
+function calEvents(pre){
+  const ev = [];
+  items().forEach(x => {
+    if (x.type === "serie") (x.slog||[]).forEach(e => { if (e.d && e.d.startsWith(pre)) ev.push({x, d:e.d, n:e.n, last: x.status === "fin" && e.n === sSeen(x)}); });
+    else if (x.status === "fin" && x.done && x.done.startsWith(pre)) ev.push({x, d:x.done});
+  });
+  return ev.sort((a,b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0);
+}
 function calSection(){
   const [y, m] = colMonth.split("-").map(Number), first = new Date(y, m-1, 1), off = (first.getDay()+6)%7, n = lastDay(y, m);
-  const month = items().filter(x => x.status === "fin" && x.done && x.done.startsWith(colMonth)).sort((a,b) => a.done < b.done ? -1 : 1);
-  const by = {}; month.forEach(x => { (by[x.done] = by[x.done] || []).push(x); });
-  const td = today(), cnt = t => month.filter(x => x.type === t).length;
+  const month = calEvents(colMonth);
+  const by = {}; month.forEach(e => { (by[e.d] = by[e.d] || []).push(e.x); });
+  const td = today(), cnt = t => month.filter(e => e.x.type === t).length;
   let h = '<div class="calhd"><button type="button" class="icb" id="cmP" aria-label="Mes anterior">‹</button><h2 class="cat" style="margin:0">'+MESES[m-1][0].toUpperCase()+MESES[m-1].slice(1)+' <small>'+y+'</small></h2><button type="button" class="icb" id="cmN" aria-label="Mes siguiente">›</button></div>'
     +(colMonth !== td.slice(0,7) ? '<div style="text-align:center"><button type="button" class="link" id="cmH" style="font-size:18px">Volver a este mes</button></div>' : '')
     +'<div class="ccal"><div class="cw">L</div><div class="cw">M</div><div class="cw">X</div><div class="cw">J</div><div class="cw">V</div><div class="cw">S</div><div class="cw">D</div>'
@@ -1780,23 +1933,24 @@ function calSection(){
     + Array.from({length:n}, (_,i) => { const d = colMonth+"-"+pad(i+1), L = by[d] || [];
       return '<button type="button" class="cd'+(L.length?' has':'')+(d===td?' today':'')+'"'+(L.length?' data-cday="'+d+'"':' tabindex="-1"')+'><span>'+(i+1)+'</span><span class="mk">'+L.slice(0,3).map(miniMark).join("")+(L.length>3?'<small>+'+(L.length-3)+'</small>':'')+'</span></button>'; }).join("")
     +'</div><div class="clegend"><span><i class="cm libro" style="--b:#6E2A2A"></i>libro</span><span><i class="cm peli" style="background:linear-gradient(#141414 0 22%,#E63946 22% 82%,#141414 82%)"></i>peli</span><span><i class="cm serie" style="background:#2E7783"></i>serie</span></div>';
-  h += '<h3 class="ph">'+(month.length ? 'Este mes: '+[cnt("libro")?cnt("libro")+' libro'+(cnt("libro")>1?'s':''):'', cnt("peli")?cnt("peli")+' peli'+(cnt("peli")>1?'s':''):'', cnt("serie")?cnt("serie")+' serie'+(cnt("serie")>1?'s':''):''].filter(Boolean).join(" · ") : 'Nada terminado este mes')+'</h3>'
-    + month.map(x => '<div class="pq">'+miniMark(x)+'<button type="button" class="tx" data-ci="'+x.id+'"><b>'+esc(x.title)+'</b><small>'+dLong(x.done)+' · '+CT[x.type].one+(x.note?' · '+x.note+'/10':'')+'</small></button></div>').join("");
+  h += '<h3 class="ph">'+(month.length ? 'Este mes: '+[cnt("libro")?cnt("libro")+' libro'+(cnt("libro")>1?'s':''):'', cnt("peli")?cnt("peli")+' peli'+(cnt("peli")>1?'s':''):'', cnt("serie")?cnt("serie")+' temporada'+(cnt("serie")>1?'s':''):''].filter(Boolean).join(" · ") : 'Nada terminado este mes')+'</h3>'
+    + month.map(e => '<div class="pq">'+miniMark(e.x)+'<button type="button" class="tx" data-ci="'+e.x.id+'"><b>'+esc(e.x.title)+(e.n?' · T'+e.n:'')+'</b><small>'+dLong(e.d)+' · '+(e.n ? (e.last ? 'serie completa' : 'temporada') : CT[e.x.type].one)+(e.x.note && (!e.n || e.last)?' · '+e.x.note+'/10':'')+'</small></button></div>').join("");
   return h;
 }
 function bindCal(){
   const mv = k => { const [y, m] = colMonth.split("-").map(Number), d = new Date(y, m-1+k, 1); colMonth = d.getFullYear()+"-"+pad(d.getMonth()+1); render(); };
   on("cmP", () => mv(-1)); on("cmN", () => mv(1)); on("cmH", () => { colMonth = today().slice(0,7); render(); });
   $view.querySelectorAll("[data-cday]").forEach(b => b.addEventListener("click", () => {
-    const d = b.dataset.cday, L = items().filter(x => x.status === "fin" && x.done === d);
+    const d = b.dataset.cday, E = calEvents(d), L = E.map(e => e.x);
     if (L.length === 1) { viewItem(L[0]); return; }
     $sheet.innerHTML = '<div class="scrim" id="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="shT"><div class="grab"></div><h2 id="shT">'+dLong(d)+'</h2>'
-      + L.map(x => '<div class="pq">'+miniMark(x)+'<button type="button" class="tx" data-di="'+x.id+'"><b>'+esc(x.title)+'</b><small>'+CT[x.type].one+(x.note?' · '+x.note+'/10':'')+'</small></button></div>').join("")
+      + E.map(e => '<div class="pq">'+miniMark(e.x)+'<button type="button" class="tx" data-di="'+e.x.id+'"><b>'+esc(e.x.title)+(e.n?' · T'+e.n:'')+'</b><small>'+(e.n ? (e.last?'serie completa':'temporada '+e.n) : CT[e.x.type].one)+(e.x.note && (!e.n || e.last)?' · '+e.x.note+'/10':'')+'</small></button></div>').join("")
       +'<div class="actions"><span class="grow"></span><button class="btn" type="button" id="dX">Cerrar</button></div></div></div>';
     document.getElementById("scrim").addEventListener("click", e => { if (e.target.id === "scrim") closeSheet(); });
     on("dX", closeSheet); document.querySelectorAll("[data-di]").forEach(z => z.addEventListener("click", () => viewItem(itemOf(z.dataset.di))));
   }));
 }
+migrateCol();
 
 /* ---------- fotos de recuerdo (IndexedDB, reducidas) ---------- */
 const PH = {};            // id -> dataURL, cargadas al arrancar
